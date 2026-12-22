@@ -1,0 +1,9 @@
+{
+  "Name": "Große Uhr",
+  "Category": "Große Uhr",
+  "Description": "Zeigt Uhrzeit oder Datum groß auf deinen Tasten, in zehn Designs.",
+  "de.local.grosseuhr.feld": {
+    "Name": "Uhr-Feld",
+    "Tooltip": "Zeigt Stunden, Minuten, Sekunden, AM/PM, Tag, Monat oder Jahr"
+  }
+}

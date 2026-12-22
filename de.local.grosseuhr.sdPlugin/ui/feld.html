@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Clock Tile</title>
+<style>
+body{margin:0;padding:8px 12px;background:#2d2d2d;color:#d8d8d8;font:12px "Segoe UI",Arial,sans-serif}
+label{display:flex;align-items:center;margin:8px 0}label[hidden]{display:none}span{width:95px}
+select,input{flex:1;height:28px;background:#3d3d3d;color:#fff;border:0;padding:2px 6px}
+</style></head><body>
+<label><span data-de="Anzeige">Display</span><select id="teil"><option value="stunden" data-de="Stunden">Hours</option><option value="minuten" data-de="Minuten">Minutes</option><option value="sekunden" data-de="Sekunden">Seconds</option><option value="ampm">AM/PM</option><option value="tag" data-de="Tag">Day</option><option value="monat" data-de="Monat">Month</option><option value="jahr" data-de="Jahr (2026)">Year (2026)</option><option value="jahrhundert" data-de="Jahr, vordere Hälfte (20)">Year, first half (20)</option><option value="jahrkurz" data-de="Jahr, hintere Hälfte (26)">Year, second half (26)</option></select></label>
+<label id="formatzeile"><span data-de="Stundenformat">Hour format</span><select id="format"><option value="24" data-de="24 Stunden">24-hour</option><option value="12" data-de="12 Stunden">12-hour</option><option value="12ampm" data-de="12 Stunden mit AM/PM">12-hour with AM/PM</option></select></label>
+<label><span>Design</span><select id="design"></select></label>
+<label><span data-de="Ziffern">Digits</span><input id="farbe" type="color"></label>
+<label><span data-de="Hintergrund">Background</span><input id="hintergrund" type="color"></label>
+<label><span>Animation</span><select id="animation"><option value="an" data-de="An">On</option><option value="aus" data-de="Aus">Off</option></select></label>
+<label><span data-de="Bei Druck">On key press</span><select id="druck"><option value="nichts" data-de="Nichts tun">Do nothing</option><option value="design" data-de="Design aller Felder wechseln">Switch design of all clock keys</option></select></label>
+<script src="designs.js"></script>
+<script>
+const fields = Object.fromEntries(["teil", "design", "farbe", "hintergrund", "druck", "animation", "format"].map((id) => [id, document.getElementById(id)]));
+for (const [id, d] of Object.entries(DESIGNS)) {
+  const option = new Option(d.name, id);
+  option.dataset.de = d.de;
+  fields.design.add(option);
+}
+// Englisch steht im HTML, Deutsch in data-de; maßgeblich ist die Sprache der Stream-Deck-App.
+const translate = (language) => {
+  if (!/^de/i.test(language ?? "")) return;
+  document.documentElement.lang = "de";
+  for (const el of document.querySelectorAll("[data-de]")) el.textContent = el.dataset.de;
+};
+const showFormat = () => { document.getElementById("formatzeile").hidden = fields.teil.value !== "stunden"; };
+const values = () => Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, f.value]));
+const load = (s) => {
+  const all = { druck: "nichts", animation: "an", format: "24", ...designSettings(DESIGNS[s.design] ? s.design : "schlicht", s.teil || "stunden"), ...s };
+  for (const id in fields) fields[id].value = all[id];
+  showFormat();
+};
+window.connectElgatoStreamDeckSocket = (port, uuid, event, info, actionInfo) => {
+  translate(JSON.parse(info).application?.language);
+  load(JSON.parse(actionInfo).payload.settings);
+  const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+  ws.onopen = () => ws.send(JSON.stringify({ event, uuid }));
+  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.event === "didReceiveSettings") load(d.payload.settings); };
+  for (const id in fields) fields[id].addEventListener("change", () => {
+    if (id === "design") load({ ...values(), ...designSettings(fields.design.value, fields.teil.value) }); // Farben des Designs übernehmen
+    showFormat();
+    ws.send(JSON.stringify({ event: "setSettings", context: uuid, payload: values() }));
+  });
+};
+</script></body></html>
